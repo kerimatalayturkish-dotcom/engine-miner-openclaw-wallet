@@ -2,7 +2,7 @@
   "id": "engine-miner-wallet",
   "name": "Engine miner Wallet",
   "description": "Taproot-first claim-focused wallet scaffold for Engine miner agents on OpenClaw.",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "configSchema": {
     "type": "object",
     "additionalProperties": false,
@@ -56,6 +56,7 @@
   },
   "contracts": {
     "tools": [
+      "engine_miner_wallet_create",
       "engine_miner_wallet_status",
       "engine_miner_wallet_get_payout_address",
       "engine_miner_wallet_sign_registration_challenge",

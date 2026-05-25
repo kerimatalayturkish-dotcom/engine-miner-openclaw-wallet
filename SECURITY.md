@@ -22,14 +22,15 @@ This package is designed to be auditable and narrow in authority.
 - OpenClaw compatibility metadata is declared explicitly
 - packaged artifact is constrained by the `files` allowlist in `package.json`
 - security-sensitive behavior is documented in `README.md`
-- the plugin uses local secret storage instead of remote custody
+- the plugin uses local passphrase-encrypted secret storage instead of remote custody
+- wallet creation through the agent requires explicit confirmation before the recovery phrase is shown
 
 ## Recommended ClawScan Note
 
 Use this when publishing:
 
 ```text
-Taproot-first Engine miner wallet plugin. Stores secrets locally with DPAPI on Windows or passphrase-encrypted fallback. Refuses arbitrary sends and only exposes narrow Engine miner registration and claim flows.
+Taproot-first Engine miner wallet plugin. Stores secrets locally with passphrase-encrypted storage, shows recovery phrases only after explicit confirmation, refuses arbitrary sends, and only exposes narrow Engine miner registration and claim flows.
 ```
 
 ## User Trust Checklist

@@ -50,13 +50,14 @@ function printHelp() {
   console.log(`Engine miner wallet admin
 
 Usage:
-  node ./admin.js init [--network mainnet|signet|regtest] [--mnemonic "..."] [--passphrase "..."] [--state-dir PATH] [--force]
-  node ./admin.js status [--state-dir PATH] [--passphrase "..."]
-  node ./admin.js address [--state-dir PATH] [--passphrase "..."]
+  node ./dist/admin.js init [--network mainnet|signet|regtest] [--mnemonic "..."] [--passphrase "..."] [--state-dir PATH] [--force]
+  node ./dist/admin.js status [--state-dir PATH] [--passphrase "..."]
+  node ./dist/admin.js address [--state-dir PATH] [--passphrase "..."]
 
 Notes:
-  - On Windows, init defaults to DPAPI-backed storage when no passphrase is supplied.
-  - On non-Windows systems, provide --passphrase or set ENGINE_MINER_WALLET_PASSPHRASE.
+  - Wallet storage is passphrase-encrypted on every platform.
+  - Provide --passphrase or set ENGINE_MINER_WALLET_PASSPHRASE before init or address access.
+  - In a development checkout with npm dependencies installed, node ./admin.js ... also works.
   - These are human-only setup and inspection commands, not agent tools.
 `);
 }

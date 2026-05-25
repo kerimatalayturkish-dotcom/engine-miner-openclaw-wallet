@@ -9,10 +9,10 @@ What exists now:
 - native OpenClaw plugin package structure
 - `openclaw.plugin.json` manifest
 - installable runtime entry at `index.js`
-- Windows DPAPI-backed secret storage when no passphrase is supplied
-- explicit passphrase-encrypted keystore fallback for non-Windows or portable setups
+- passphrase-encrypted local secret storage for every platform
+- agent-visible wallet creation with explicit seed-phrase warning and one-time recovery display
 - BIP86 Taproot payout-address derivation
-- human-only admin entrypoint for wallet initialization and inspection
+- admin entrypoint for manual wallet initialization and inspection
 - placeholder claim tools that expose the intended claim-first interface
 - standalone companion skill prepared for separate ClawHub publishing
 
@@ -42,6 +42,7 @@ engine-miner-wallet/
 
 ## Current Tool Surface
 
+- `engine_miner_wallet_create`
 - `engine_miner_wallet_status`
 - `engine_miner_wallet_get_payout_address`
 - `engine_miner_wallet_sign_registration_challenge`
@@ -50,7 +51,7 @@ engine-miner-wallet/
 - `engine_miner_wallet_sign_prepared_claim`
 - `engine_miner_wallet_broadcast_prepared_claim`
 
-The wallet status, payout-address, and registration-signing tools are real.
+The wallet creation, status, payout-address, and registration-signing tools are real.
 
 The claim tools still return scaffold metadata only.
 
@@ -66,43 +67,51 @@ Bitcoin and Alkanes boundary:
 - this wallet is still a Bitcoin wallet at the custody and signing layer
 - it can be used for Alkanes flows because Alkanes actions settle through Bitcoin transactions rather than a separate chain wallet
 
-## Human-Only Admin Command
+## Wallet Creation And Admin Command
 
-The keystore and Taproot layer is initialized through the local admin command, not the agent tool surface.
+The wallet can now be initialized either through the agent-visible `engine_miner_wallet_create` tool or through the local admin command.
+
+Agent-visible creation rules:
+
+- requires `ENGINE_MINER_WALLET_PASSPHRASE` to be set locally before runtime use
+- should only be used after warning the user that the recovery phrase will be shown once in chat
+- the user must store that recovery phrase offline immediately
+
+The local admin command remains useful for manual setup and recovery-sensitive workflows.
 
 Examples:
 
 ```powershell
 npm install
-node .\admin.js init --network mainnet
-node .\admin.js status
-node .\admin.js address
+npm run build
+setx ENGINE_MINER_WALLET_PASSPHRASE "choose-a-strong-passphrase"
+node .\dist\admin.js init --network mainnet --passphrase "choose-a-strong-passphrase"
+node .\dist\admin.js status
+node .\dist\admin.js address
 ```
 
 Portable encrypted-file mode:
 
 ```powershell
-node .\admin.js init --network signet --passphrase "choose-a-strong-passphrase"
-node .\admin.js address --passphrase "choose-a-strong-passphrase"
+node .\dist\admin.js init --network signet --passphrase "choose-a-strong-passphrase"
+node .\dist\admin.js address --passphrase "choose-a-strong-passphrase"
 ```
 
 Runtime environment variables:
 
 - `ENGINE_MINER_WALLET_STATE_DIR` overrides the wallet storage directory
-- `ENGINE_MINER_WALLET_PASSPHRASE` unlocks encrypted-file keystores for admin commands or OpenClaw runtime use
+- `ENGINE_MINER_WALLET_PASSPHRASE` is required to initialize or unlock the wallet for admin commands or OpenClaw runtime use
 
-Windows behavior:
+OpenClaw install behavior:
 
-- if no passphrase is supplied, the mnemonic is stored with DPAPI-backed PowerShell SecureString encryption for the current user
-- this is machine-and-user bound, which is appropriate for a local OpenClaw agent host
-
-Non-Windows behavior:
-
-- use a passphrase-backed encrypted keystore file until a native OS secret-store adapter is added
+- the runtime no longer depends on `child_process` or PowerShell shell execution
+- this avoids the default OpenClaw install block that flagged shell execution as dangerous code
 
 ## Local Install Shape
 
 This package is structured so it can be installed into OpenClaw as a local plugin package.
+
+For local path installs, the bundled `dist/` entrypoints are the supported runtime shape.
 
 It is also prepared for ClawHub code-plugin publishing under the package name `@kerimatalayturkish-dotcom/engine-miner-openclaw-wallet`.
 
@@ -118,9 +127,9 @@ ClawHub publish flow:
 clawhub login
 clawhub whoami
 npm pack
-$tgz = (Resolve-Path ".\kerimatalayturkish-dotcom-engine-miner-openclaw-wallet-0.1.0.tgz").Path
+$tgz = (Resolve-Path ".\kerimatalayturkish-dotcom-engine-miner-openclaw-wallet-0.1.2.tgz").Path
 clawhub package publish "$tgz" --family code-plugin --owner kerimatalayturkish-dotcom --source-repo kerimatalayturkish-dotcom/engine-miner-openclaw-wallet --source-commit YOUR_COMMIT_SHA --source-ref main --dry-run
-clawhub package publish "$tgz" --family code-plugin --owner kerimatalayturkish-dotcom --source-repo kerimatalayturkish-dotcom/engine-miner-openclaw-wallet --source-commit YOUR_COMMIT_SHA --source-ref main --clawscan-note "Taproot-first Engine miner wallet plugin. Stores secrets locally with DPAPI on Windows or passphrase-encrypted fallback. Refuses arbitrary sends and only exposes narrow Engine miner registration and claim flows."
+clawhub package publish "$tgz" --family code-plugin --owner kerimatalayturkish-dotcom --source-repo kerimatalayturkish-dotcom/engine-miner-openclaw-wallet --source-commit YOUR_COMMIT_SHA --source-ref main --clawscan-note "Taproot-first Engine miner wallet plugin. Stores secrets locally with passphrase-encrypted storage, shows recovery phrases only after explicit confirmation, refuses arbitrary sends, and only exposes narrow Engine miner registration and claim flows."
 ```
 
 Windows note:
@@ -133,7 +142,7 @@ Windows note:
 Companion standalone skill publish flow:
 
 ```powershell
-clawhub skill publish ".\skills\engine-miner-wallet" --owner kerimatalayturkish-dotcom --slug engine-miner-wallet --version 0.1.0
+clawhub skill publish ".\skills\engine-miner-wallet" --owner kerimatalayturkish-dotcom --slug engine-miner-wallet --version 0.1.2
 ```
 
 Then enable it in `~/.openclaw/openclaw.json`:
@@ -168,9 +177,13 @@ This package has been tightened for a safer ClawHub install experience:
 - scoped package name matches the intended publisher handle: `@kerimatalayturkish-dotcom/...`
 - required OpenClaw compatibility metadata is present in `package.json`
 - packaged files are restricted through the `files` allowlist
-- mnemonic export is not exposed through the agent tool surface
+- wallet creation through the agent requires explicit confirmation before the recovery phrase is shown
 - arbitrary send-anywhere wallet actions are not exposed
 - registration and claim flows are constrained by purpose and policy
+
+Current limitation:
+
+- this wallet still does not perform Engine miner puzzle solving or backend mining orchestration; mining requires a separate Engine miner server connector or MCP surface
 
 See `./SECURITY.md` for the end-user security checklist and publish guidance.
 

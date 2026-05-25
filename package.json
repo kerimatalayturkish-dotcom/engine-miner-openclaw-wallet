@@ -1,12 +1,12 @@
 {
   "name": "@kerimatalayturkish-dotcom/engine-miner-openclaw-wallet",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "type": "module",
   "description": "OpenClaw-installable Taproot-first wallet scaffold for Engine miner.",
   "author": "kerimatalayturkish-dotcom",
   "license": "MIT",
   "bin": {
-    "engine-miner-wallet-admin": "./admin.js"
+    "engine-miner-wallet-admin": "./dist/admin.js"
   },
   "keywords": [
     "openclaw",
@@ -22,6 +22,7 @@
   },
   "files": [
     "admin.js",
+    "dist",
     "index.js",
     "lib",
     "openclaw.plugin.json",
@@ -29,8 +30,10 @@
     "SECURITY.md"
   ],
   "scripts": {
-    "wallet:status": "node ./admin.js status",
-    "wallet:address": "node ./admin.js address"
+    "build": "node ./scripts/build.mjs",
+    "wallet:init": "node ./dist/admin.js init",
+    "wallet:status": "node ./dist/admin.js status",
+    "wallet:address": "node ./dist/admin.js address"
   },
   "dependencies": {
     "bip32": "^5.0.0",
@@ -48,7 +51,7 @@
   },
   "openclaw": {
     "extensions": [
-      "./index.js"
+      "./dist/index.js"
     ],
     "compat": {
       "pluginApi": ">=2026.5.17",
@@ -58,5 +61,8 @@
       "openclawVersion": "2026.5.17",
       "pluginSdkVersion": "2026.5.17"
     }
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.0"
   }
 }

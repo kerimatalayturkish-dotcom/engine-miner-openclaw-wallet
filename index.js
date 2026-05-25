@@ -1,4 +1,4 @@
-import { getPayoutAddress, getWalletStatus, signWalletRegistrationChallenge } from "./lib/wallet-core.js";
+import { getPayoutAddress, getWalletStatus, initializeWallet, signWalletRegistrationChallenge } from "./lib/wallet-core.js";
 
 const EMPTY_OBJECT_SCHEMA = {
   type: "object",
@@ -38,6 +38,27 @@ function errorResult(error) {
     ],
     isError: true
   };
+}
+
+function buildConfigPreview(config) {
+  return {
+    enabled: config.enabled,
+    engineMinerApiConfigured: Boolean(config.engineMinerApiUrl),
+    alkanesProviderConfigured: Boolean(config.alkanesProviderUrl),
+    requireBroadcastConfirmation: config.requireBroadcastConfirmation,
+    maxFeeSats: config.maxFeeSats,
+    hasColdSweepAddress: Boolean(config.coldSweepAddress),
+    hasCustomWalletStateDir: Boolean(config.walletStateDir),
+    runtimePassphraseConfigured: Boolean(process.env.ENGINE_MINER_WALLET_PASSPHRASE)
+  };
+}
+
+function requireWalletCreateConfirmation(params) {
+  if (params.confirmSensitiveDisplay !== true || params.confirmOfflineBackupReady !== true) {
+    throw new Error(
+      "Wallet creation requires explicit confirmation that the user is ready to view the recovery phrase and store it offline."
+    );
+  }
 }
 
 function resolvePluginConfig(api) {
@@ -89,15 +110,7 @@ function scaffoldResult(config, toolName, params = {}) {
     policyMode: config.policyMode,
     network: config.network,
     keystoreAndTaprootReady: true,
-    configPreview: {
-      enabled: config.enabled,
-      engineMinerApiConfigured: Boolean(config.engineMinerApiUrl),
-      alkanesProviderConfigured: Boolean(config.alkanesProviderUrl),
-      requireBroadcastConfirmation: config.requireBroadcastConfirmation,
-      maxFeeSats: config.maxFeeSats,
-      hasColdSweepAddress: Boolean(config.coldSweepAddress),
-      hasCustomWalletStateDir: Boolean(config.walletStateDir)
-    },
+    configPreview: buildConfigPreview(config),
     receivedParams: params,
     nextStep:
       "Claim receipt verification, PSBT policy validation, and constrained signing remain to be implemented."
@@ -114,6 +127,49 @@ const plugin = {
 
     const tools = [
       createTool(
+        "engine_miner_wallet_create",
+        "Create and initialize a new local Engine miner wallet. Requires a locally configured ENGINE_MINER_WALLET_PASSPHRASE and explicit confirmation before the recovery phrase is shown.",
+        {
+          type: "object",
+          additionalProperties: false,
+          required: ["confirmSensitiveDisplay", "confirmOfflineBackupReady"],
+          properties: {
+            confirmSensitiveDisplay: BOOLEAN_SCHEMA(
+              "Must be true after warning the user that the recovery phrase will be shown once in chat."
+            ),
+            confirmOfflineBackupReady: BOOLEAN_SCHEMA(
+              "Must be true after the user confirms they are ready to store the recovery phrase offline."
+            ),
+            forceReplaceExisting: BOOLEAN_SCHEMA(
+              "Replace an existing wallet only after explicit user approval."
+            )
+          }
+        },
+        async (params) => {
+          requireWalletCreateConfirmation(params);
+          const createdWallet = initializeWallet({
+            ...walletOptions,
+            network: config.network,
+            force: params.forceReplaceExisting === true
+          });
+          return textResult({
+            pluginId: "engine-miner-wallet",
+            command: "engine_miner_wallet_create",
+            sensitive: true,
+            storageDir: createdWallet.storageDir,
+            keystoreProvider: createdWallet.keystoreProvider,
+            network: createdWallet.network,
+            derivationPath: createdWallet.derivationPath,
+            payoutAddress: createdWallet.payoutAddress,
+            addressFormat: createdWallet.addressFormat,
+            mnemonicWords: createdWallet.mnemonicWords,
+            mnemonic: createdWallet.mnemonic,
+            warning:
+              "Store this recovery phrase offline immediately. Do not paste it back into chat, the miner backend, or screenshots. The wallet runtime also requires ENGINE_MINER_WALLET_PASSPHRASE to stay available locally."
+          });
+        }
+      ),
+      createTool(
         "engine_miner_wallet_status",
         "Inspect Engine miner wallet plugin status, keystore accessibility, and payout-address readiness.",
         EMPTY_OBJECT_SCHEMA,
@@ -125,18 +181,10 @@ const plugin = {
             configuredNetwork: config.network,
             keystoreAndTaprootReady: true,
             wallet: walletStatus,
-            configPreview: {
-              enabled: config.enabled,
-              engineMinerApiConfigured: Boolean(config.engineMinerApiUrl),
-              alkanesProviderConfigured: Boolean(config.alkanesProviderUrl),
-              requireBroadcastConfirmation: config.requireBroadcastConfirmation,
-              maxFeeSats: config.maxFeeSats,
-              hasColdSweepAddress: Boolean(config.coldSweepAddress),
-              hasCustomWalletStateDir: Boolean(config.walletStateDir)
-            },
+            configPreview: buildConfigPreview(config),
             setupHint: walletStatus.initialized
               ? null
-              : "Run the human-only admin command `node ./admin.js init` inside the plugin folder before agent wallet tools are used."
+              : "Set ENGINE_MINER_WALLET_PASSPHRASE locally, then use engine_miner_wallet_create after warning the user that the recovery phrase will be shown once, or run node ./dist/admin.js init locally."
           });
         }
       ),
